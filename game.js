@@ -4,7 +4,7 @@
 
 const map = () => Object.create(null); // names are typed by players, so no inherited keys
 const clean = name => String(name || '').trim().slice(0, 16);
-const plain = text => String(text).toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]/g, '');
+const plain = text => String(text).toLowerCase().replace(/^(the|an?) /, '').replace(/[^a-z0-9]/g, '');
 
 function shuffle(list) {
   const a = list.slice();
@@ -15,13 +15,14 @@ function shuffle(list) {
   return a;
 }
 
-// src = { questions: [text], pairs: [[real, odd]], quiz: [[question, answer, number]], films: [[emojis, film]] }
+// The games, by number: 1 who said what, 2 fib, 3 pub quiz, 4 guess the film.
+// src = { questions: [text], fibs: [[question, truth]], quiz: [[question, answer, number]], films: [[emojis, film]] }
 // A quiz question with a number is a guess: the closest answer gets the point.
 function newGame(src) {
   return {
-    src, pool: { questions: [], pairs: [], quiz: [], films: [] },
+    src, pool: { questions: [], fibs: [], quiz: [], films: [] },
     phase: 'lobby', round: 1, players: [], scores: map(), logos: map(),
-    prompt: '', oddPrompt: '', answer: '', target: null, odd: null,
+    prompt: '', answer: '', target: null, options: [],
     answers: map(), votes: map(), last: map(), marks: map(), order: [], idx: 0,
   };
 }
@@ -33,33 +34,19 @@ function load(g) {
 }
 
 function draw(g, kind) {
-  if (!g.pool[kind].length) g.pool[kind] = shuffle(g.src[kind]);
+  if (!(g.pool[kind] || []).length) g.pool[kind] = shuffle(g.src[kind]);
   return g.pool[kind].pop();
 }
 
 function ask(g, round) {
-  g.round = round; g.odd = null;
+  g.round = round; g.options = [];
   g.answers = map(); g.votes = map(); g.last = map(); g.marks = map();
-  if (round === 2) {
-    [g.prompt, g.oddPrompt] = draw(g, 'pairs');
-    g.odd = g.players[Math.floor(Math.random() * g.players.length)]; // random each time, so it can't be worked out
-  } else if (round >= 3) [g.prompt, g.answer, g.target = null] = draw(g, round === 4 ? 'films' : 'quiz');
-  else g.prompt = draw(g, 'questions');
+  if (round === 1) g.prompt = draw(g, 'questions');
+  else [g.prompt, g.answer, g.target = null] = draw(g, ['fibs', 'quiz', 'films'][round - 2]);
   g.phase = `r${Math.min(round, 3)}_answer`; // guess the film (4) plays exactly like the quiz (3)
 }
 
 const point = (g, name) => { g.scores[name]++; g.last[name] = (g.last[name] || 0) + 1; };
-
-// Everyone who named the culprit gets a point; the culprit gets a point for each wrong guess.
-function score(g, culprit) {
-  g.last = map();
-  for (const voter in g.votes) if (voter !== culprit) point(g, g.votes[voter] === culprit ? voter : culprit);
-}
-
-function showAnswers(g, phase) {
-  g.order = shuffle(Object.keys(g.answers)); // shuffled so the order typed gives nothing away
-  g.idx = 0; g.votes = map(); g.phase = phase;
-}
 
 function next(g, value) {
   const n = Object.keys(g.answers).length;
@@ -68,19 +55,41 @@ function next(g, value) {
     case 'lobby': if (g.players.length >= 3) ask(g, round); break; // the host picks the first game from the start menu
     case 'scores': if (value === 'end') g.phase = 'end'; else ask(g, round); break;
 
-    case 'r1_answer': if (n >= 2) showAnswers(g, 'r1_guess'); break;
-    case 'r1_guess': score(g, g.order[g.idx]); g.phase = 'r1_reveal'; break;
+    case 'r1_answer':
+      if (n < 2) break;
+      g.order = shuffle(Object.keys(g.answers)); // shuffled so the order typed gives nothing away
+      g.idx = 0; g.votes = map(); g.phase = 'r1_guess';
+      break;
+    case 'r1_guess': { // a point for naming the writer; the writer gets a point for each wrong guess
+      const writer = g.order[g.idx];
+      g.last = map();
+      for (const voter in g.votes) point(g, g.votes[voter] === writer ? voter : writer);
+      g.phase = 'r1_reveal';
+      break;
+    }
     case 'r1_reveal':
       if (++g.idx < g.order.length) { g.votes = map(); g.last = map(); g.phase = 'r1_guess'; }
       else g.phase = 'scores';
       break;
 
-    case 'r2_answer':
-      if (n < 3) break;
-      if (g.odd in g.answers) showAnswers(g, 'r2_vote');
-      else g.phase = 'scores'; // the odd one never answered: the question is void, and nobody learns who it was
+    case 'r2_answer': { // the truth goes in with the fibs; anything typed twice (or the truth itself) shows once
+      if (n < 2) break;
+      const tidy = t => t.toLowerCase().replace(/[.!]+$/, ''); // all written the same, so neat typing doesn't give the truth away
+      const options = [{ text: tidy(g.answer), by: [], truth: true }];
+      for (const p in g.answers) {
+        const same = options.find(o => plain(o.text) === plain(g.answers[p]));
+        if (same) same.by.push(p); else options.push({ text: tidy(g.answers[p]), by: [p], truth: false });
+      }
+      g.options = shuffle(options); g.votes = map(); g.phase = 'r2_vote';
       break;
-    case 'r2_vote': score(g, g.odd); g.phase = 'r2_reveal'; break;
+    }
+    case 'r2_vote': // a point for picking the truth; a fib earns its writer a point for each person it fools
+      for (const voter in g.votes) {
+        const o = g.options[g.votes[voter]];
+        if (o.truth) point(g, voter); else o.by.forEach(p => point(g, p));
+      }
+      g.phase = 'r2_reveal';
+      break;
     case 'r2_reveal': g.phase = 'scores'; break;
 
     case 'r3_answer':
@@ -117,10 +126,11 @@ function act(g, rawName, action, value) {
   if (action === 'answer') {
     const text = String(value || '').trim().slice(0, 80);
     if (/answer/.test(g.phase) && text && !(name in g.answers)) g.answers[name] = text;
-  } else if (action === 'vote') {
-    const writer = g.phase === 'r1_guess' && g.order[g.idx];
-    const open = writer ? name !== writer : g.phase === 'r2_vote'; // in round 2 the odd one taps too, so they don't stand out
-    if (open && value !== name && g.players.includes(value)) g.votes[name] = value;
+  } else if (action === 'vote' && g.phase === 'r1_guess') { // not your own answer, and not yourself
+    if (name !== g.order[g.idx] && value !== name && g.players.includes(value)) g.votes[name] = value;
+  } else if (action === 'vote' && g.phase === 'r2_vote') { // not your own fib
+    const o = g.options[+value];
+    if (o && (o.truth || !o.by.includes(name))) g.votes[name] = +value;
   } else if (action === 'next' && host) {
     next(g, value);
   } else if (action === 'mark' && host && g.phase === 'r3_mark' && value in g.marks) {
@@ -130,37 +140,32 @@ function act(g, rawName, action, value) {
   }
 }
 
-// What one player's phone is allowed to know. Secrets (who wrote it, who is the odd one, the quiz
+// What one player's phone is allowed to know. Secrets (who wrote it, which one is true, the quiz
 // answer) are left out here, never just hidden on the page.
 function view(g, rawName) {
   const me = clean(rawName);
   const reveal = /reveal/.test(g.phase);
-  const named = names => names.map(n => ({ name: n, text: g.answers[n], ok: g.marks[n] }));
   const v = {
     phase: g.phase, round: g.round, me, joined: g.players.includes(me), host: g.players[0] || null,
-    players: g.players, logos: g.logos, scores: g.scores, last: g.last,
+    players: g.players, logos: g.logos, scores: g.scores, last: g.last, prompt: g.prompt,
     answered: Object.keys(g.answers), myAnswer: g.answers[me] || null,
-    voted: Object.keys(g.votes).length, myVote: g.votes[me] || null,
+    voted: Object.keys(g.votes).length, myVote: me in g.votes ? g.votes[me] : null,
   };
   if (reveal) v.votes = g.votes;
 
-  if (/^r1/.test(g.phase)) {
-    v.prompt = g.prompt;
-    if (g.phase !== 'r1_answer') {
-      const writer = g.order[g.idx];
-      v.card = { text: g.answers[writer], mine: writer === me, n: g.idx + 1, of: g.order.length };
-      if (reveal) v.card.author = writer;
-    }
+  if (/^r1_(guess|reveal)/.test(g.phase)) {
+    const writer = g.order[g.idx];
+    v.card = { text: g.answers[writer], mine: writer === me, n: g.idx + 1, of: g.order.length };
+    if (reveal) v.card.author = writer;
   }
-  if (/^r2/.test(g.phase)) {
-    v.amOdd = me === g.odd && g.phase !== 'r2_reveal' || undefined; // only the imposter's own phone is told
-    v.prompt = g.phase === 'r2_answer' && me === g.odd ? g.oddPrompt : g.prompt;
-    if (g.phase !== 'r2_answer') v.answers = named(g.order);
-    if (reveal) { v.odd = g.odd; v.oddPrompt = g.oddPrompt; }
-  }
+  if (g.phase === 'r2_vote') v.options = g.options.map(o => ({ text: o.text, mine: !o.truth && o.by.includes(me) }));
+  if (g.phase === 'r2_reveal') v.options = g.options.map((o, i) => ({ ...o, picked: Object.keys(g.votes).filter(p => g.votes[p] === i) }));
   if (/^r3/.test(g.phase)) {
-    v.prompt = g.prompt; v.closest = g.target !== null;
-    if (g.phase === 'r3_mark') { v.answer = g.answer; v.answers = named(Object.keys(g.answers)); }
+    v.closest = g.target !== null;
+    if (g.phase === 'r3_mark') {
+      v.answer = g.answer;
+      v.answers = Object.keys(g.answers).map(n => ({ name: n, text: g.answers[n], ok: g.marks[n] }));
+    }
   }
   return v;
 }

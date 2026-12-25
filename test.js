@@ -6,14 +6,16 @@ const lists = require('./questions');
 
 // The real lists are the right shape
 assert.ok(lists.QUESTIONS.length >= 20 && lists.QUESTIONS.every(q => typeof q === 'string'));
-assert.ok(lists.PAIRS.every(p => p.length === 2 && p[0] !== p[1]));
-assert.ok(lists.FILMS.length >= 20 && lists.FILMS.every(f => f.length === 2 && f[0] && f[1]));
+assert.ok(lists.FIBS.length >= 20 && lists.FIBS.every(f => f.length === 2 && f[0] && f[1]));
+assert.ok(lists.FILMS.length >= 40 && lists.FILMS.every(f => f.length === 2 && f[0] && f[1]));
 assert.ok(lists.QUIZ.every(q => q[0] && q[1] && (q.length === 2 || typeof q[2] === 'number')));
 
-let g = newGame({ questions: ['Q1', 'Q2'], pairs: [['Real', 'Odd']], quiz: [['Capital of France?', 'The Paris']], films: [['🦁👑', 'The Lion King']] });
-const guessGame = newGame({ questions: [], pairs: [], quiz: [['How many?', 'About 40,000', 40000]] });
+const src = { questions: ['Q1', 'Q2'], fibs: [['Group of pugs?', 'A grumble']], quiz: [['Capital of France?', 'The Paris']], films: [['🦁👑', 'The Lion King']] };
+let g = newGame(src);
+const guessGame = newGame({ ...src, quiz: [['How many?', 'About 40,000', 40000]] });
 const names = ['Mike', 'Ann', 'Bob', 'Cat'];
 const host = value => act(g, 'Mike', 'next', value);
+const total = () => names.reduce((t, n) => t + g.scores[n], 0);
 
 // Joining and logos
 act(g, 'Mike', 'join', '💩'); act(g, 'Ann', 'join', '🐶');
@@ -58,48 +60,47 @@ for (let i = 0; i < 4; i++) {
   host();
 }
 assert.equal(g.phase, 'scores');
-assert.equal(names.reduce((t, n) => t + g.scores[n], 0), 12, '3 votes a card, 4 cards');
+assert.equal(total(), 12, '3 votes a card, 4 cards');
 
 // A saved game comes back the same (the host's phone refreshing)
 g = load(JSON.parse(JSON.stringify(g)));
-assert.equal(g.scores.Mike + g.scores.Ann + g.scores.Bob + g.scores.Cat, 12);
+assert.equal(total(), 12);
 
-// Odd one out
+// Fib: make up an answer, then find the true one among the fibs
 host(2);
 assert.equal(g.phase, 'r2_answer');
-const odd = g.odd, rest = names.filter(n => n !== odd);
-assert.equal(view(g, odd).prompt, 'Odd', 'the imposter only gets the clue');
-assert.equal(view(g, odd).amOdd, true, 'the imposter is told');
-assert.equal(view(g, rest[0]).amOdd, undefined, 'nobody else is');
-assert.equal(view(g, rest[0]).prompt, 'Real');
-assert.equal(view(g, rest[0]).odd, undefined, 'who it is stays secret');
-for (const n of names) act(g, n, 'answer', 'thing ' + n);
+act(g, 'Mike', 'answer', 'A Snort.'); act(g, 'Ann', 'answer', 'a snort');
+act(g, 'Bob', 'answer', 'grumble');               // Bob knows the real answer
+act(g, 'Cat', 'answer', 'a pile');
 host();
 assert.equal(g.phase, 'r2_vote');
-assert.equal(view(g, odd).prompt, 'Real', 'everyone sees the real question for the vote');
-assert.equal(view(g, rest[0]).answers.length, 4);
-assert.equal(view(g, rest[0]).odd, undefined);
+let opts = view(g, 'Ann').options;
+assert.deepEqual(opts.map(o => o.text).sort(), ['a grumble', 'a pile', 'a snort'], 'doubles and the truth show once, all lower case');
+assert.ok(opts.every(o => o.truth === undefined && o.by === undefined), 'nothing says which is true or who wrote what');
+assert.equal(opts.find(o => o.text === 'a snort').mine, true);
+assert.equal(opts.find(o => o.text === 'a grumble').mine, false);
+const at = text => g.options.findIndex(o => o.text === text);
 let before = { ...g.scores };
-act(g, odd, 'vote', rest[0]);                     // the odd one taps too, but it scores nothing
-act(g, rest[0], 'vote', odd);                     // spotted
-act(g, rest[1], 'vote', rest[0]);                 // fooled
-act(g, rest[2], 'vote', rest[0]);                 // fooled
+act(g, 'Mike', 'vote', at('a snort'));            // cannot pick your own fib
+assert.equal(view(g, 'Mike').myVote, null);
+act(g, 'Mike', 'vote', String(at('a grumble')));  // right (phones send the number as text)
+act(g, 'Ann', 'vote', at('a pile'));              // fooled by Cat
+act(g, 'Bob', 'vote', at('a grumble'));           // he typed the truth, so he may pick it
+act(g, 'Cat', 'vote', at('a snort'));             // fooled by Mike and Ann
+act(g, 'Cat', 'vote', 99);                        // no such answer: the earlier vote stands
+assert.equal(view(g, 'Mike').myVote, at('a grumble'));
 host();
-assert.equal(view(g, rest[1]).odd, odd);
-assert.equal(view(g, rest[1]).oddPrompt, 'Odd');
-assert.equal(g.scores[rest[0]], before[rest[0]] + 1);
-assert.equal(g.scores[odd], before[odd] + 2);
-assert.equal(g.scores[rest[1]], before[rest[1]]);
+assert.equal(g.phase, 'r2_reveal');
+assert.equal(g.scores.Mike, before.Mike + 2, 'found the truth and fooled one');
+assert.equal(g.scores.Ann, before.Ann + 1);
+assert.equal(g.scores.Bob, before.Bob + 1);
+assert.equal(g.scores.Cat, before.Cat + 1);
+opts = view(g, 'Cat').options;
+assert.equal(opts.find(o => o.truth).text, 'a grumble');
+assert.deepEqual(opts.find(o => o.text === 'a snort').by, ['Mike', 'Ann']);
+assert.deepEqual(opts.find(o => o.text === 'a snort').picked, ['Cat']);
 host();
 assert.equal(g.phase, 'scores');
-
-// Odd one out is void if the odd one never answers
-host(2);
-for (const n of names) if (n !== g.odd) act(g, n, 'answer', 'x');
-before = { ...g.scores };
-host();
-assert.equal(g.phase, 'scores');
-assert.deepEqual({ ...g.scores }, before);
 
 // Pub quiz: typed answers, marked by the game, host can overrule
 host(3);
@@ -142,6 +143,8 @@ assert.deepEqual({ ...guessGame.marks }, { Mike: false, Ann: true, Bob: true, Ca
 
 // Skip, finish, play again
 host(1); act(g, 'Mike', 'skip');
+assert.equal(g.phase, 'scores');
+host(2); act(g, 'Mike', 'skip');
 assert.equal(g.phase, 'scores');
 host('end');
 assert.equal(g.phase, 'end');

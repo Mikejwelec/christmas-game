@@ -103,7 +103,9 @@ function setRoom(c) { code = c; history.replaceState(null, '', '?room=' + c); }
 // ---- the host's phone ----
 function hostGame(c, old) {
   role = 'host'; setRoom(c);
-  g = old || newGame({ questions: QUESTIONS, pairs: PAIRS, quiz: QUIZ, films: FILMS });
+  const lists = { questions: QUESTIONS, fibs: FIBS, quiz: QUIZ, films: FILMS };
+  g = old || newGame(lists);
+  g.src = lists; // a game saved before the questions changed picks up the new ones
   say('Setting up the game…');
   peer = new Peer(PREFIX + code);
   peer.on('open', () => { say(''); act(g, me, 'join', logo); sync(); keepAwake(); });
@@ -201,7 +203,7 @@ function page(v) {
   const isHost = v.me === v.host;
   const who = p => `${esc(v.logos[p] || '🙂')} ${esc(p)}`;
   const list = names => names.map(who).join(', ');
-  const games = () => next('Who said what?', 1) + next('Imposter', 2) + next('Pub quiz question', 3) + next('Guess the film', 4);
+  const games = () => next('Who said what?', 1) + next('Fib', 2) + next('Pub quiz question', 3) + next('Guess the film', 4);
   const next = (label, val = '') => isHost ? `<button class="host" data-a="next" data-v="${val}">${label}</button>` : '';
   const skip = isHost ? `<button class="quiet" data-a="skip">Skip this one</button>` : '';
   const form = () => v.myAnswer
@@ -247,27 +249,22 @@ function page(v) {
       <div class="card big">“${esc(v.card.text)}”</div>
       ${right(v.card.author)}${board()}${next(v.card.n < v.card.of ? 'Next answer' : 'Scores')}`;
 
-    case 'r2_answer': return `<h1>Imposter</h1>
-      ${v.amOdd
-        ? `<div class="card"><p class="big">You are the imposter 🤫</p><p class="small">Your only clue</p><p class="big">${esc(v.prompt)}</p></div>
-           <p>Everyone else has the real question. Type something that might fit.</p>`
-        : `<div class="card big">${esc(v.prompt)}</div>
-           <p>One of you is the imposter and only has a vague clue. Don't make it too easy for them.</p>`}
+    case 'r2_answer': return `<h1>Fib</h1>
+      <div class="card big">${esc(v.prompt)}</div>
+      <p>Hardly anyone knows this. Make up an answer that sounds real and fool the others.</p>
       ${form()}${waiting()}${next('Show the answers')}${skip}`;
 
-    case 'r2_vote': return `<h1>Who is the imposter?</h1>
-      <div class="card"><p class="small">The real question</p><p class="big">${esc(v.prompt)}</p></div>
-      ${v.answers.map(a => {
-        const label = `<b>${who(a.name)}:</b> ${esc(a.text)}`;
-        return a.name === v.me ? `<div class="card">${label}</div>` : pick(a.name, label);
-      }).join('')}
-      ${v.amOdd ? '<p>That was the real question. Tap someone anyway and look innocent.</p>' : ''}
-      <p class="small">${v.voted} guessed so far.</p>${next('Reveal the imposter')}`;
+    case 'r2_vote': return `<h1>Which one is true?</h1>
+      <div class="card big">${esc(v.prompt)}</div>
+      ${v.options.map((o, i) => o.mine ? `<div class="card">${esc(o.text)} <span class="small">(yours)</span></div>` : pick(i, esc(o.text))).join('')}
+      <p class="small">${v.voted} picked so far.</p>${next('Reveal the truth')}`;
 
-    case 'r2_reveal': return `<h1>The imposter was ${who(v.odd)}!</h1>
-      <div class="card"><p class="small">Their only clue</p><p class="big">${esc(v.oddPrompt)}</p>
-        <p class="small">Everyone else had</p><p>${esc(v.prompt)}</p></div>
-      ${right(v.odd)}${board()}${next('Scores')}`;
+    case 'r2_reveal': return `<h1>Fib</h1>
+      <p>${esc(v.prompt)}</p>
+      ${[...v.options].sort((a, b) => b.truth - a.truth).map(o => `<div class="card">
+        <p class="small">${o.truth ? '✅ The truth' : '🤥 Fib by ' + list(o.by)}</p><p class="big">${esc(o.text)}</p>
+        <p class="small">${o.picked.length ? 'Picked by ' + list(o.picked) : 'Nobody picked it'}${o.truth && o.by.length ? '. ' + list(o.by) + ' knew it!' : ''}</p></div>`).join('')}
+      ${board()}${next('Scores')}`;
 
     case 'r3_answer': return `<h1>${v.round === 4 ? 'Guess the film' : 'Pub quiz'}</h1>
       <div class="card ${v.round === 4 ? 'code' : 'big'}">${esc(v.prompt)}</div>
