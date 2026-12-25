@@ -23,10 +23,8 @@ assert.deepEqual(g.players, names, 'names trimmed, no doubles');
 assert.equal(view(g, 'Ann').logos.Cat, '🍷', 'joining again changes the logo');
 act(g, 'Ann', 'next');
 assert.equal(g.phase, 'lobby', 'only the host can move on');
-host();
-assert.equal(g.phase, 'scores', 'the host picks the first round');
 
-// Who said what
+// Who said what, picked from the start menu
 host(1);
 assert.equal(g.phase, 'r1_answer');
 for (const n of names) act(g, n, 'answer', 'answer by ' + n);
@@ -122,7 +120,7 @@ assert.equal(g.scores.Cat, before.Cat);
 
 // A guess question: the closest number gets the point, ties share it, words score nothing
 for (const n of names) act(guessGame, n, 'join');
-act(guessGame, 'Mike', 'next'); act(guessGame, 'Mike', 'next', 3);
+act(guessGame, 'Mike', 'next', 3);
 assert.equal(view(guessGame, 'Ann').closest, true);
 act(guessGame, 'Mike', 'answer', '1,000'); act(guessGame, 'Ann', 'answer', '35,000');
 act(guessGame, 'Bob', 'answer', '45000'); act(guessGame, 'Cat', 'answer', 'loads');

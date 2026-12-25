@@ -63,9 +63,10 @@ function showAnswers(g, phase) {
 
 function next(g, value) {
   const n = Object.keys(g.answers).length;
+  const round = [2, 3].includes(+value) ? +value : 1;
   switch (g.phase) {
-    case 'lobby': if (g.players.length >= 3) g.phase = 'scores'; break;
-    case 'scores': if (value === 'end') g.phase = 'end'; else ask(g, [2, 3].includes(+value) ? +value : 1); break;
+    case 'lobby': if (g.players.length >= 3) ask(g, round); break; // the host picks the first game from the start menu
+    case 'scores': if (value === 'end') g.phase = 'end'; else ask(g, round); break;
 
     case 'r1_answer': if (n >= 2) showAnswers(g, 'r1_guess'); break;
     case 'r1_guess': score(g, g.order[g.idx]); g.phase = 'r1_reveal'; break;

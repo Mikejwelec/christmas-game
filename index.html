@@ -200,6 +200,7 @@ function page(v) {
   const isHost = v.me === v.host;
   const who = p => `${esc(v.logos[p] || '🙂')} ${esc(p)}`;
   const list = names => names.map(who).join(', ');
+  const games = () => next('Who said what?', 1) + next('Imposter', 2) + next('Pub quiz question', 3);
   const next = (label, val = '') => isHost ? `<button class="host" data-a="next" data-v="${val}">${label}</button>` : '';
   const skip = isHost ? `<button class="quiet" data-a="skip">Skip this one</button>` : '';
   const form = () => v.myAnswer
@@ -223,12 +224,12 @@ function page(v) {
         <p class="small">Or send everyone this link:</p><p class="link">${esc(location.href)}</p>
         ${navigator.share ? '<button data-a="share">Share the link</button>' : ''}</div>
       <div class="card"><b>In so far (${v.players.length})</b><ul>${v.players.map(p => `<li><span>${who(p)}</span>${p === v.host ? '<span class="small">host</span>' : ''}</li>`).join('')}</ul></div>
-      ${isHost ? (v.players.length >= 3 ? next('Everyone is in – start') : '<p>You are the host. It needs 3 or more to start. Keep this phone awake.</p>')
+      ${isHost ? (v.players.length >= 3 ? '<p>Everyone in? Pick the first game:</p>' + games() : '<p>You are the host. It needs 3 or more to start. Keep this phone awake.</p>')
                : `<p>Waiting for ${who(v.host)} to start.</p>`}`;
 
-    case 'scores': return `<h1>${v.players.some(p => v.scores[p]) ? 'Scores' : 'Pick a game'}</h1>${board()}
+    case 'scores': return `<h1>Scores</h1>${board()}
       ${isHost ? '<p>Pick the game to play next:</p>' : `<p>Waiting for ${who(v.host)} to pick the next game.</p>`}
-      ${next('Who said what?', 1)}${next('Imposter', 2)}${next('Pub quiz question', 3)}${next('Finish the game', 'end')}`;
+      ${games()}${next('Finish the game', 'end')}`;
 
     case 'r1_answer': return `<h1>Who said what?</h1>
       <div class="card big">${esc(v.prompt)}</div>
