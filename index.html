@@ -39,6 +39,9 @@
   ul { list-style:none; padding:0; margin:0; }
   li { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:2px dashed #0002; overflow-wrap:anywhere; }
   li:last-child { border:0; }
+  .split { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 16px; }
+  .voters { flex:none; max-width:45%; text-align:right; font-size:.9rem; }
+  .voters li { display:block; padding:1px 0; border:0; }
   .plus { color:var(--red); font-weight:700; }
   #status:not(:empty) { background:var(--ink); color:#fff; border-radius:12px; padding:8px 12px; text-shadow:none; }
   @media (prefers-reduced-motion: reduce) { button { transition:none; } }
@@ -261,9 +264,10 @@ function page(v) {
 
     case 'r2_reveal': return `<h1>Fib</h1>
       <p>${esc(v.prompt)}</p>
-      ${[...v.options].sort((a, b) => b.truth - a.truth).map(o => `<div class="card">
-        <p class="small">${o.truth ? '✅ The truth' : '🤥 Fib by ' + list(o.by)}</p><p class="big">${esc(o.text)}</p>
-        <p class="small">${o.picked.length ? 'Picked by ' + list(o.picked) : 'Nobody picked it'}${o.truth && o.by.length ? '. ' + list(o.by) + ' knew it!' : ''}</p></div>`).join('')}
+      ${[...v.options].sort((a, b) => b.truth - a.truth).map(o => `<div class="card split">
+        <div><p class="small">${o.truth ? '✅ The truth' : '🤥 Fib by ' + list(o.by)}</p><p class="big">${esc(o.text)}</p>
+          ${o.truth && o.by.length ? `<p class="small">${list(o.by)} knew it!</p>` : ''}</div>
+        <ul class="voters" aria-label="Picked by">${o.picked.map(p => `<li>${who(p)}</li>`).join('') || '<li>No votes</li>'}</ul></div>`).join('')}
       ${board()}${next('Scores')}`;
 
     case 'r3_answer': return `<h1>${v.round === 4 ? 'Guess the film' : 'Pub quiz'}</h1>
