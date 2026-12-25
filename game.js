@@ -15,12 +15,13 @@ function shuffle(list) {
   return a;
 }
 
-// src = { questions: [text], pairs: [[real, odd]], quiz: [[question, answer]] }
+// src = { questions: [text], pairs: [[real, odd]], quiz: [[question, answer, number]] }
+// A quiz question with a number is a guess: the closest answer gets the point.
 function newGame(src) {
   return {
     src, pool: { questions: [], pairs: [], quiz: [] },
     phase: 'lobby', round: 1, players: [], scores: map(), logos: map(),
-    prompt: '', oddPrompt: '', answer: '', odd: null,
+    prompt: '', oddPrompt: '', answer: '', target: null, odd: null,
     answers: map(), votes: map(), last: map(), marks: map(), order: [], idx: 0,
   };
 }
@@ -42,7 +43,7 @@ function ask(g, round) {
   if (round === 2) {
     [g.prompt, g.oddPrompt] = draw(g, 'pairs');
     g.odd = g.players[Math.floor(Math.random() * g.players.length)]; // random each time, so it can't be worked out
-  } else if (round === 3) [g.prompt, g.answer] = draw(g, 'quiz');
+  } else if (round === 3) [g.prompt, g.answer, g.target = null] = draw(g, 'quiz');
   else g.prompt = draw(g, 'questions');
   g.phase = `r${round}_answer`;
 }
@@ -83,7 +84,13 @@ function next(g, value) {
 
     case 'r3_answer':
       if (!n) break;
-      for (const p in g.answers) g.marks[p] = plain(g.answers[p]) === plain(g.answer); // the host can change any of these
+      // the host can change any of these marks
+      if (g.target === null) for (const p in g.answers) g.marks[p] = plain(g.answers[p]) === plain(g.answer);
+      else {
+        const miss = p => { const t = g.answers[p].replace(/[^0-9.]/g, ''); return t ? Math.abs(Number(t) - g.target) : NaN; };
+        const best = Math.min(...Object.keys(g.answers).map(miss).filter(d => !isNaN(d)));
+        for (const p in g.answers) g.marks[p] = miss(p) === best;
+      }
       g.phase = 'r3_mark';
       break;
     case 'r3_mark':
@@ -150,7 +157,7 @@ function view(g, rawName) {
     if (reveal) { v.odd = g.odd; v.oddPrompt = g.oddPrompt; }
   }
   if (/^r3/.test(g.phase)) {
-    v.prompt = g.prompt;
+    v.prompt = g.prompt; v.closest = g.target !== null;
     if (g.phase === 'r3_mark') { v.answer = g.answer; v.answers = named(Object.keys(g.answers)); }
   }
   return v;

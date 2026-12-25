@@ -265,6 +265,7 @@ function page(v) {
 
     case 'r3_answer': return `<h1>Pub quiz</h1>
       <div class="card big">${esc(v.prompt)}</div>
+      ${v.closest ? '<p>Type a number. The closest guess gets the point.</p>' : ''}
       ${form()}${waiting()}${next('Show the answer')}${skip}`;
 
     case 'r3_mark': return `<h1>Pub quiz</h1>

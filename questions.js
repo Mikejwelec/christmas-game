@@ -32,6 +32,14 @@ const QUESTIONS = [
   "What song would you sing at karaoke?",
   "What would you rename Christmas Day?",
   "What's the best thing about this year's Christmas dinner?",
+  "What would your wrestling name be?",
+  "What would a pigeon say if it could talk?",
+  "What would you name your yacht?",
+  "What's the worst thing to shout in a library?",
+  "What would you do with a spare sprout?",
+  "What would your dog say about you behind your back?",
+  "What's the worst flavour of crisps you could invent?",
+  "What would you be arrested for, if anything?",
 ];
 
 // Round: odd one out. Everyone gets the first question; one person gets the second.
@@ -63,34 +71,38 @@ const PAIRS = [
   ["Name a pantomime", "Name a fairy tale"],
 ];
 
-// Round: pub quiz. [question, answer]. An exact match is marked right; the host can change any mark.
+// Round: pub quiz. [question, answer shown] is marked right on an exact match.
+// [question, answer shown, number] is a guess: the closest number gets the point.
+// The host can change any mark. The silly sums are rough, and the working is shown so people can argue.
 const QUIZ = [
-  ["Which planet has the longest day, turning slowest on its axis?", "Venus"],
-  ["What is the capital of Kazakhstan?", "Astana"],
-  ["Which element has the chemical symbol W?", "Tungsten"],
-  ["In what year did the Berlin Wall come down?", "1989"],
-  ["Who painted The Night Watch?", "Rembrandt"],
-  ["What is the smallest bone in the human body?", "Stapes (the stirrup)"],
-  ["Counting its overseas territories, which country has the most time zones?", "France"],
-  ["Who wrote Wuthering Heights?", "Emily Brontë"],
-  ["What is the longest river in Europe?", "Volga"],
-  ["How many keys are on a standard piano?", "88"],
-  ["Which king was on the throne during the Great Fire of London?", "Charles II"],
+  ["How many mosquitoes weigh the same as a 100g Toblerone?", "About 40,000 (a mosquito is about 2.5 milligrams)", 40000],
+  ["How many pigeons weigh the same as a double-decker bus?", "About 34,000 (a 12 tonne bus, a 350g pigeon)", 34000],
+  ["How many rats weigh the same as a Labrador?", "About 100 (a 30kg dog, a 300g rat)", 100],
+  ["How many golf balls weigh the same as a 5kg Christmas turkey?", "About 109 (a golf ball is 46g)", 109],
+  ["How many glasses of wine would it take to fill a bath?", "About 857 (a 150 litre bath, 175ml glasses)", 857],
+  ["How many teaspoons of gravy would it take to fill a bath?", "About 30,000 (a 150 litre bath, 5ml teaspoons)", 30000],
+  ["How many Brussels sprouts in a line would stretch the length of a football pitch?", "About 3,500 (a 105 metre pitch, 3cm sprouts)", 3500],
+  ["How many double-decker buses stacked up would be as tall as the Eiffel Tower?", "About 75 (the tower is 330 metres, a bus 4.4)", 75],
+  ["How many sheets of paper in a pile would be as tall as a giraffe?", "About 50,000 (a 5 metre giraffe, paper a tenth of a millimetre thick)", 50000],
+  ["How many 1p coins in a stack would be as tall as a pint glass?", "About 91 (a 15cm glass, a penny is 1.65mm thick)", 91],
+  ["How many days would it take to walk to the Moon at 3 miles an hour without stopping?", "About 3,300 days, which is 9 years", 3300],
+  ["How many laps of the M25 is it from London to Sydney?", "About 90 (17,000km to Sydney, 188km round the M25)", 90],
+  ["How many seconds are there in the whole of December?", "2,678,400", 2678400],
+  ["How many grains of rice are in a 1kg bag?", "About 50,000", 50000],
+  ["How many times does a hummingbird's heart beat in one minute?", "About 1,200", 1200],
+  ["How many times does a person blink in a day?", "About 15,000", 15000],
+  ["How many legs are at a Christmas table with 6 people, 2 dogs underneath, 1 turkey on top and the table itself?", "26 (12 + 8 + 2 + 4)", 26],
+  ["How many letters are in supercalifragilisticexpialidocious?", "34", 34],
+  ["How many hearts does an octopus have?", "3", 3],
+  ["How many keys are on a standard piano?", "88", 88],
   ["Which is the only letter that is not in the name of any US state?", "Q"],
-  ["What is the most common gas in the air we breathe?", "Nitrogen"],
-  ["Which Shakespeare play has the villain Iago?", "Othello"],
-  ["Which British city did the Romans call Aquae Sulis?", "Bath"],
   ["What is the national animal of Scotland?", "Unicorn"],
-  ["Who was the first woman to win a Nobel Prize?", "Marie Curie"],
-  ["How many players does one rugby union team have on the pitch?", "15"],
-  ["What is the square root of 169?", "13"],
+  ["Which British city did the Romans call Aquae Sulis?", "Bath"],
   ["In A Christmas Carol, what was the first name of Scrooge's dead partner, Marley?", "Jacob"],
   ["Which country sends London the Trafalgar Square Christmas tree every year?", "Norway"],
-  ["Which Apollo mission first put people on the Moon?", "Apollo 11"],
+  ["Which planet has the longest day, turning slowest on its axis?", "Venus"],
+  ["What is the smallest bone in the human body?", "Stapes (the stirrup)"],
   ["Which metal is liquid at room temperature?", "Mercury"],
-  ["How many hearts does an octopus have?", "3"],
-  ["Which English county is Stonehenge in?", "Wiltshire"],
-  ["In which ocean is the Mariana Trench?", "Pacific"],
 ];
 
 if (typeof module !== 'undefined') module.exports = { QUESTIONS, PAIRS, QUIZ };

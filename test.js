@@ -7,9 +7,10 @@ const lists = require('./questions');
 // The real lists are the right shape
 assert.ok(lists.QUESTIONS.length >= 20 && lists.QUESTIONS.every(q => typeof q === 'string'));
 assert.ok(lists.PAIRS.every(p => p.length === 2 && p[0] !== p[1]));
-assert.ok(lists.QUIZ.every(q => q.length === 2 && q[0] && q[1]));
+assert.ok(lists.QUIZ.every(q => q[0] && q[1] && (q.length === 2 || typeof q[2] === 'number')));
 
 let g = newGame({ questions: ['Q1', 'Q2'], pairs: [['Real', 'Odd']], quiz: [['Capital of France?', 'The Paris']] });
+const guessGame = newGame({ questions: [], pairs: [], quiz: [['How many?', 'About 40,000', 40000]] });
 const names = ['Mike', 'Ann', 'Bob', 'Cat'];
 const host = value => act(g, 'Mike', 'next', value);
 
@@ -116,6 +117,15 @@ assert.equal(g.scores.Mike, before.Mike + 1);
 assert.equal(g.scores.Ann, before.Ann + 1);
 assert.equal(g.scores.Bob, before.Bob);
 assert.equal(g.scores.Cat, before.Cat);
+
+// A guess question: the closest number gets the point, ties share it, words score nothing
+for (const n of names) act(guessGame, n, 'join');
+act(guessGame, 'Mike', 'next'); act(guessGame, 'Mike', 'next', 3);
+assert.equal(view(guessGame, 'Ann').closest, true);
+act(guessGame, 'Mike', 'answer', '1,000'); act(guessGame, 'Ann', 'answer', '35,000');
+act(guessGame, 'Bob', 'answer', '45000'); act(guessGame, 'Cat', 'answer', 'loads');
+act(guessGame, 'Mike', 'next');
+assert.deepEqual({ ...guessGame.marks }, { Mike: false, Ann: true, Bob: true, Cat: false });
 
 // Skip, finish, play again
 host(1); act(g, 'Mike', 'skip');
