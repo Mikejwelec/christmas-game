@@ -228,7 +228,7 @@ function page(v) {
 
     case 'scores': return `<h1>Scores</h1>${board()}
       ${isHost ? '<p>What next?</p>' : `<p>Waiting for ${who(v.host)} to pick the next one.</p>`}
-      ${next('Who said what?', 1)}${next('Odd one out', 2)}${next('Pub quiz question', 3)}${next('Finish the game', 'end')}`;
+      ${next('Who said what?', 1)}${next('Imposter', 2)}${next('Pub quiz question', 3)}${next('Finish the game', 'end')}`;
 
     case 'r1_answer': return `<h1>Who said what?</h1>
       <div class="card big">${esc(v.prompt)}</div>
@@ -245,21 +245,25 @@ function page(v) {
       <div class="card big">“${esc(v.card.text)}”</div>
       ${right(v.card.author)}${board()}${next(v.card.n < v.card.of ? 'Next answer' : 'Scores')}`;
 
-    case 'r2_answer': return `<h1>Odd one out</h1>
-      <div class="card big">${esc(v.prompt)}</div>
-      <p>One of you has a slightly different question. Nobody knows who, not even them.</p>
+    case 'r2_answer': return `<h1>Imposter</h1>
+      ${v.amOdd
+        ? `<div class="card"><p class="big">You are the imposter 🤫</p><p class="small">Your only clue</p><p class="big">${esc(v.prompt)}</p></div>
+           <p>Everyone else has the real question. Type something that might fit.</p>`
+        : `<div class="card big">${esc(v.prompt)}</div>
+           <p>One of you is the imposter and only has a vague clue. Don't make it too easy for them.</p>`}
       ${form()}${waiting()}${next('Show the answers')}${skip}`;
 
-    case 'r2_vote': return `<h1>Who had a different question?</h1>
+    case 'r2_vote': return `<h1>Who is the imposter?</h1>
       <div class="card"><p class="small">The real question</p><p class="big">${esc(v.prompt)}</p></div>
       ${v.answers.map(a => {
         const label = `<b>${who(a.name)}:</b> ${esc(a.text)}`;
         return a.name === v.me ? `<div class="card">${label}</div>` : pick(a.name, label);
       }).join('')}
-      <p class="small">${v.voted} guessed so far.</p>${next('Reveal the odd one out')}`;
+      ${v.amOdd ? '<p>That was the real question. Tap someone anyway and look innocent.</p>' : ''}
+      <p class="small">${v.voted} guessed so far.</p>${next('Reveal the imposter')}`;
 
-    case 'r2_reveal': return `<h1>It was ${who(v.odd)}!</h1>
-      <div class="card"><p class="small">Their question</p><p class="big">${esc(v.oddPrompt)}</p>
+    case 'r2_reveal': return `<h1>The imposter was ${who(v.odd)}!</h1>
+      <div class="card"><p class="small">Their only clue</p><p class="big">${esc(v.oddPrompt)}</p>
         <p class="small">Everyone else had</p><p>${esc(v.prompt)}</p></div>
       ${right(v.odd)}${board()}${next('Scores')}`;
 

@@ -17,9 +17,9 @@ off, refresh the page and it goes back in with the same name and score.
 
 - **Who said what?** Everyone answers a question. The answers show one at a time with no name and you tap who you
   think wrote it. A point for each right guess; the writer gets a point for each person fooled.
-- **Odd one out.** Everyone answers at the same time, but one person secretly has a slightly different question and
-  doesn't know it. Then the real question and all the answers show, and you tap who you think had the odd one.
-  A point for spotting them; the odd one gets a point for each person fooled.
+- **Imposter.** Everyone answers at the same time, but one person is the imposter and only gets a vague clue
+  ("Something you eat" for "Name a pizza topping"). Then the real question and all the answers show, and you tap who
+  you think it was. A point for spotting them; the imposter gets a point for each person fooled.
 - **Pub quiz.** Everyone types an answer. The game marks exact matches right, and the host taps any answer to change
   its mark (for spellings). A point for each right answer.
 

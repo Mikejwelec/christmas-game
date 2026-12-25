@@ -152,6 +152,7 @@ function view(g, rawName) {
     }
   }
   if (/^r2/.test(g.phase)) {
+    v.amOdd = me === g.odd && g.phase !== 'r2_reveal' || undefined; // only the imposter's own phone is told
     v.prompt = g.phase === 'r2_answer' && me === g.odd ? g.oddPrompt : g.prompt;
     if (g.phase !== 'r2_answer') v.answers = named(g.order);
     if (reveal) { v.odd = g.odd; v.oddPrompt = g.oddPrompt; }
