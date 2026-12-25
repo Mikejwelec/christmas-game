@@ -7,9 +7,10 @@ const lists = require('./questions');
 // The real lists are the right shape
 assert.ok(lists.QUESTIONS.length >= 20 && lists.QUESTIONS.every(q => typeof q === 'string'));
 assert.ok(lists.PAIRS.every(p => p.length === 2 && p[0] !== p[1]));
+assert.ok(lists.FILMS.length >= 20 && lists.FILMS.every(f => f.length === 2 && f[0] && f[1]));
 assert.ok(lists.QUIZ.every(q => q[0] && q[1] && (q.length === 2 || typeof q[2] === 'number')));
 
-let g = newGame({ questions: ['Q1', 'Q2'], pairs: [['Real', 'Odd']], quiz: [['Capital of France?', 'The Paris']] });
+let g = newGame({ questions: ['Q1', 'Q2'], pairs: [['Real', 'Odd']], quiz: [['Capital of France?', 'The Paris']], films: [['🦁👑', 'The Lion King']] });
 const guessGame = newGame({ questions: [], pairs: [], quiz: [['How many?', 'About 40,000', 40000]] });
 const names = ['Mike', 'Ann', 'Bob', 'Cat'];
 const host = value => act(g, 'Mike', 'next', value);
@@ -117,6 +118,18 @@ assert.equal(g.scores.Mike, before.Mike + 1);
 assert.equal(g.scores.Ann, before.Ann + 1);
 assert.equal(g.scores.Bob, before.Bob);
 assert.equal(g.scores.Cat, before.Cat);
+
+// Guess the film plays like the quiz
+host(4);
+assert.equal(g.phase, 'r3_answer');
+assert.equal(view(g, 'Ann').round, 4);
+assert.equal(view(g, 'Ann').prompt, '🦁👑');
+act(g, 'Ann', 'answer', 'lion king'); act(g, 'Bob', 'answer', 'Madagascar');
+host();
+assert.deepEqual({ ...g.marks }, { Ann: true, Bob: false });
+assert.equal(view(g, 'Bob').answer, 'The Lion King');
+host();
+assert.equal(g.phase, 'scores');
 
 // A guess question: the closest number gets the point, ties share it, words score nothing
 for (const n of names) act(guessGame, n, 'join');

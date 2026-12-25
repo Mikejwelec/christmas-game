@@ -20,6 +20,7 @@
   .big { font-size:1.4rem; font-weight:700; overflow-wrap:anywhere; }
   .small { font-size:.9rem; }
   .code { font-size:3rem; font-weight:700; letter-spacing:.15em; margin:0; }
+  .card.code { margin:14px 0; text-align:center; }
   .link { overflow-wrap:anywhere; font-size:.9rem; }
   button { font:inherit; font-weight:700; width:100%; min-height:54px; background:var(--green); color:#fff; margin:8px 0; padding:10px;
            overflow-wrap:anywhere; cursor:pointer; transition:transform .05s, box-shadow .05s; }
@@ -102,7 +103,7 @@ function setRoom(c) { code = c; history.replaceState(null, '', '?room=' + c); }
 // ---- the host's phone ----
 function hostGame(c, old) {
   role = 'host'; setRoom(c);
-  g = old || newGame({ questions: QUESTIONS, pairs: PAIRS, quiz: QUIZ });
+  g = old || newGame({ questions: QUESTIONS, pairs: PAIRS, quiz: QUIZ, films: FILMS });
   say('Setting up the game…');
   peer = new Peer(PREFIX + code);
   peer.on('open', () => { say(''); act(g, me, 'join', logo); sync(); keepAwake(); });
@@ -200,7 +201,7 @@ function page(v) {
   const isHost = v.me === v.host;
   const who = p => `${esc(v.logos[p] || '🙂')} ${esc(p)}`;
   const list = names => names.map(who).join(', ');
-  const games = () => next('Who said what?', 1) + next('Imposter', 2) + next('Pub quiz question', 3);
+  const games = () => next('Who said what?', 1) + next('Imposter', 2) + next('Pub quiz question', 3) + next('Guess the film', 4);
   const next = (label, val = '') => isHost ? `<button class="host" data-a="next" data-v="${val}">${label}</button>` : '';
   const skip = isHost ? `<button class="quiet" data-a="skip">Skip this one</button>` : '';
   const form = () => v.myAnswer
@@ -268,12 +269,12 @@ function page(v) {
         <p class="small">Everyone else had</p><p>${esc(v.prompt)}</p></div>
       ${right(v.odd)}${board()}${next('Scores')}`;
 
-    case 'r3_answer': return `<h1>Pub quiz</h1>
-      <div class="card big">${esc(v.prompt)}</div>
+    case 'r3_answer': return `<h1>${v.round === 4 ? 'Guess the film' : 'Pub quiz'}</h1>
+      <div class="card ${v.round === 4 ? 'code' : 'big'}">${esc(v.prompt)}</div>
       ${v.closest ? '<p>Type a number. The closest guess gets the point.</p>' : ''}
       ${form()}${waiting()}${next('Show the answer')}${skip}`;
 
-    case 'r3_mark': return `<h1>Pub quiz</h1>
+    case 'r3_mark': return `<h1>${v.round === 4 ? 'Guess the film' : 'Pub quiz'}</h1>
       <div class="card"><p class="small">${esc(v.prompt)}</p><p class="big">${esc(v.answer)}</p></div>
       ${isHost ? '<p>Tap an answer to change its mark.</p>' : `<p>${who(v.host)} is marking.</p>`}
       ${v.answers.map(a => {

@@ -105,4 +105,38 @@ const QUIZ = [
   ["Which metal is liquid at room temperature?", "Mercury"],
 ];
 
-if (typeof module !== 'undefined') module.exports = { QUESTIONS, PAIRS, QUIZ };
+// Round: guess the film. [emojis, film]. Marked like the quiz: exact match, and the host can change any mark.
+const FILMS = [
+  ["🦁👑", "The Lion King"],
+  ["🚢🧊💔", "Titanic"],
+  ["🏠😱🎄", "Home Alone"],
+  ["👻🚫", "Ghostbusters"],
+  ["🦈🏊", "Jaws"],
+  ["🧙💍🌋", "The Lord of the Rings"],
+  ["🕷️🧑", "Spider-Man"],
+  ["🐠🔍", "Finding Nemo"],
+  ["❄️👸⛄", "Frozen"],
+  ["🦖🏝️", "Jurassic Park"],
+  ["👽🚲🌕", "E.T."],
+  ["🧸🤠🚀", "Toy Story"],
+  ["🐀👨‍🍳", "Ratatouille"],
+  ["🍫🏭", "Charlie and the Chocolate Factory"],
+  ["🎈🏠👴", "Up"],
+  ["🦇🧑", "Batman"],
+  ["⚡👓🧙", "Harry Potter"],
+  ["🧝🎄", "Elf"],
+  ["🚂🎄❄️", "The Polar Express"],
+  ["💚😠🎄", "The Grinch"],
+  ["🏴‍☠️🚢💀", "Pirates of the Caribbean"],
+  ["🐼🥋", "Kung Fu Panda"],
+  ["🤖❤️🌱", "WALL-E"],
+  ["🦍👑🏙️", "King Kong"],
+  ["⭐⚔️", "Star Wars"],
+  ["🚗⚡⏰", "Back to the Future"],
+  ["👠🎃🕛", "Cinderella"],
+  ["🐘👂🎪", "Dumbo"],
+  ["💀🎸", "Coco"],
+  ["🥊🐯", "Rocky"],
+];
+
+if (typeof module !== 'undefined') module.exports = { QUESTIONS, PAIRS, QUIZ, FILMS };

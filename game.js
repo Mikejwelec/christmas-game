@@ -15,11 +15,11 @@ function shuffle(list) {
   return a;
 }
 
-// src = { questions: [text], pairs: [[real, odd]], quiz: [[question, answer, number]] }
+// src = { questions: [text], pairs: [[real, odd]], quiz: [[question, answer, number]], films: [[emojis, film]] }
 // A quiz question with a number is a guess: the closest answer gets the point.
 function newGame(src) {
   return {
-    src, pool: { questions: [], pairs: [], quiz: [] },
+    src, pool: { questions: [], pairs: [], quiz: [], films: [] },
     phase: 'lobby', round: 1, players: [], scores: map(), logos: map(),
     prompt: '', oddPrompt: '', answer: '', target: null, odd: null,
     answers: map(), votes: map(), last: map(), marks: map(), order: [], idx: 0,
@@ -43,9 +43,9 @@ function ask(g, round) {
   if (round === 2) {
     [g.prompt, g.oddPrompt] = draw(g, 'pairs');
     g.odd = g.players[Math.floor(Math.random() * g.players.length)]; // random each time, so it can't be worked out
-  } else if (round === 3) [g.prompt, g.answer, g.target = null] = draw(g, 'quiz');
+  } else if (round >= 3) [g.prompt, g.answer, g.target = null] = draw(g, round === 4 ? 'films' : 'quiz');
   else g.prompt = draw(g, 'questions');
-  g.phase = `r${round}_answer`;
+  g.phase = `r${Math.min(round, 3)}_answer`; // guess the film (4) plays exactly like the quiz (3)
 }
 
 const point = (g, name) => { g.scores[name]++; g.last[name] = (g.last[name] || 0) + 1; };
@@ -63,7 +63,7 @@ function showAnswers(g, phase) {
 
 function next(g, value) {
   const n = Object.keys(g.answers).length;
-  const round = [2, 3].includes(+value) ? +value : 1;
+  const round = [2, 3, 4].includes(+value) ? +value : 1;
   switch (g.phase) {
     case 'lobby': if (g.players.length >= 3) ask(g, round); break; // the host picks the first game from the start menu
     case 'scores': if (value === 'end') g.phase = 'end'; else ask(g, round); break;
