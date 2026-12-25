@@ -226,8 +226,8 @@ function page(v) {
       ${isHost ? (v.players.length >= 3 ? next('Everyone is in – start') : '<p>You are the host. It needs 3 or more to start. Keep this phone awake.</p>')
                : `<p>Waiting for ${who(v.host)} to start.</p>`}`;
 
-    case 'scores': return `<h1>Scores</h1>${board()}
-      ${isHost ? '<p>What next?</p>' : `<p>Waiting for ${who(v.host)} to pick the next one.</p>`}
+    case 'scores': return `<h1>${v.players.some(p => v.scores[p]) ? 'Scores' : 'Pick a game'}</h1>${board()}
+      ${isHost ? '<p>Pick the game to play next:</p>' : `<p>Waiting for ${who(v.host)} to pick the next game.</p>`}
       ${next('Who said what?', 1)}${next('Imposter', 2)}${next('Pub quiz question', 3)}${next('Finish the game', 'end')}`;
 
     case 'r1_answer': return `<h1>Who said what?</h1>
