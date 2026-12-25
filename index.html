@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Christmas game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1b1b1b; --red:#e63946; --green:#2a9d8f; --gold:#ffd166; --cream:#fffaf0; --sky:#8ecae6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:500 18px/1.4 Fredoka,"Arial Rounded MT Bold",system-ui,sans-serif; color:var(--ink); min-height:100dvh;
+         background:var(--red) radial-gradient(#ffffff33 12%, transparent 13%) 0 0/28px 28px; }
+  main { max-width:520px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.7rem; font-weight:700; margin:.2em 0 .5em; color:#fff; text-shadow:3px 3px 0 var(--ink); overflow-wrap:anywhere; }
+  p { margin:.5em 0; }
+  main > p, main > form > label, legend { color:#fff; text-shadow:1px 1px 0 var(--ink); }
+  .card, button, input[type=text], .logo span { border:3px solid var(--ink); border-radius:16px; box-shadow:4px 4px 0 var(--ink); }
+  .card { background:var(--cream); padding:16px; margin:14px 0; }
+  .big { font-size:1.4rem; font-weight:700; overflow-wrap:anywhere; }
+  .small { font-size:.9rem; }
+  .code { font-size:3rem; font-weight:700; letter-spacing:.15em; margin:0; }
+  .link { overflow-wrap:anywhere; font-size:.9rem; }
+  button { font:inherit; font-weight:700; width:100%; min-height:54px; background:var(--green); color:#fff; margin:8px 0; padding:10px;
+           overflow-wrap:anywhere; cursor:pointer; transition:transform .05s, box-shadow .05s; }
+  button:active { transform:translate(3px,3px); box-shadow:1px 1px 0 var(--ink); }
+  button:focus-visible, input:focus-visible, .logo input:focus-visible + span { outline:4px solid var(--sky); outline-offset:2px; }
+  button.pick { background:#fff; color:var(--ink); font-weight:500; text-align:left; }
+  button.pick.on { background:var(--gold); }
+  button.host { background:var(--gold); color:var(--ink); }
+  button.quiet { background:none; border:0; box-shadow:none; color:#fff; text-decoration:underline; font-weight:500; min-height:44px; }
+  input[type=text] { font:inherit; width:100%; padding:12px; margin:4px 0 8px; background:#fff; }
+  fieldset { border:0; padding:0; margin:8px 0; }
+  .logos { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-top:6px; }
+  .logo input { position:absolute; opacity:0; }
+  .logo span { display:grid; place-items:center; aspect-ratio:1; font-size:1.8rem; background:#fff; cursor:pointer; }
+  .logo input:checked + span { background:var(--gold); transform:rotate(-6deg) scale(1.08); }
+  ul { list-style:none; padding:0; margin:0; }
+  li { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:2px dashed #0002; overflow-wrap:anywhere; }
+  li:last-child { border:0; }
+  .plus { color:var(--red); font-weight:700; }
+  #status:not(:empty) { background:var(--ink); color:#fff; border-radius:12px; padding:8px 12px; text-shadow:none; }
+  @media (prefers-reduced-motion: reduce) { button { transition:none; } }
+</style>
+</head>
+<body>
+<main>
+  <p id="status" role="status"></p>
+  <div id="app" aria-live="polite"></div>
+</main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="questions.js"></script>
+<script src="game.js"></script>
+<script>
+// How the phones talk: the host's phone holds the game. Every other phone connects straight to it
+// (PeerJS, a free service, only introduces the phones to each other) and is sent its own view.
+const LOGOS = ['💩','🐶','🚗','🍷','🐦','🐀','🎅','🦌','⛄','🍺','🦃','🧀','🐱','🚀','👻','🦖','🥔','🧦','🍕','🎄'];
+const PREFIX = 'xmas-who-said-what-';
+const app = document.getElementById('app'), statusEl = document.getElementById('status');
+const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const say = text => { statusEl.textContent = text; };
+
+let me = localStorage.name || '', logo = localStorage.logo || '';
+let role = null, code = '', g = null, peer = null, conn = null, retry = 0, lastJson = '';
+const conns = new Set();
+
+const room = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+let saved = null;
+try { saved = JSON.parse(localStorage.hostGame || 'null'); } catch { /* a broken save is just no save */ }
+
+if (typeof Peer === 'undefined') say('This phone could not load the game. Check its internet and refresh.');
+else if (me && room) saved && saved.code === room ? hostGame(room, load(saved.g)) : joinGame(room); // a refresh drops you back in
+else startScreen();
+
+function startScreen() {
+  app.innerHTML = `<h1>🎄 Christmas game</h1>
+    <form data-a="start">
+      <label>Your name<input type="text" name="name" maxlength="16" autocomplete="off" value="${esc(me)}"></label>
+      <fieldset><legend>Pick your logo</legend><div class="logos">${LOGOS.map(l =>
+        `<label class="logo"><input type="radio" name="logo" value="${l}"${l === logo ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
+      <label>Game code<input type="text" name="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(room)}" placeholder="4 letters from the host"></label>
+      <button name="go" value="join">Join the game</button>
+      <button name="go" value="host" class="host">Start a new game as host</button>
+    </form>`;
+}
+
+function start(form, asHost) {
+  const name = form.elements.name.value.trim().slice(0, 16);
+  const c = form.elements.code.value.toUpperCase().replace(/[^A-Z]/g, '');
+  if (!name) return say('Type your name first.');
+  if (!asHost && c.length !== 4) return say('Type the 4-letter game code from the host.');
+  me = localStorage.name = name;
+  logo = localStorage.logo = form.elements.logo.value || LOGOS[Math.floor(Math.random() * LOGOS.length)];
+  asHost ? hostGame(newCode()) : joinGame(c);
+}
+
+function newCode() { // no vowels, so it can't spell anything rude
+  return Array.from({ length: 4 }, () => 'BCDFGHJKLMNPQRSTVWXZ'[Math.floor(Math.random() * 20)]).join('');
+}
+function setRoom(c) { code = c; history.replaceState(null, '', '?room=' + c); }
+
+// ---- the host's phone ----
+function hostGame(c, old) {
+  role = 'host'; setRoom(c);
+  g = old || newGame({ questions: QUESTIONS, pairs: PAIRS, quiz: QUIZ });
+  say('Setting up the game…');
+  peer = new Peer(PREFIX + code);
+  peer.on('open', () => { say(''); act(g, me, 'join', logo); sync(); keepAwake(); });
+  peer.on('connection', c => {
+    conns.add(c);
+    c.on('data', text => {
+      let m; try { m = JSON.parse(text); } catch { return; }
+      if (!m || typeof m !== 'object') return;
+      c.player = c.player || m.name; // a phone is one player; it can't act as someone else later
+      act(g, c.player, m.action, m.value);
+      sync();
+    });
+    c.on('close', () => conns.delete(c));
+  });
+  peer.on('disconnected', () => { if (!peer.destroyed) peer.reconnect(); });
+  peer.on('error', e => {
+    if (e.type !== 'unavailable-id') return say('Connection trouble. Check the internet on this phone.');
+    peer.destroy();
+    if (!old) return hostGame(newCode()); // someone else has that code
+    say('Getting your game back…');   // after a refresh the old connection takes a few seconds to let go
+    setTimeout(() => hostGame(code, g), 3000);
+  });
+}
+function sync() {
+  localStorage.hostGame = JSON.stringify({ code, g }); // so a refresh on the host's phone doesn't lose the game
+  for (const c of conns) if (c.open && c.player) c.send(JSON.stringify({ ...view(g, c.player), code }));
+  show({ ...view(g, me), code });
+}
+async function keepAwake() { try { await navigator.wakeLock.request('screen'); } catch { /* older phones: keep it awake by hand */ } }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !role) return;
+  role === 'host' ? keepAwake() : connect();
+});
+
+// ---- everyone else's phone ----
+function joinGame(c) {
+  role = 'player'; setRoom(c);
+  say(`Finding game ${code}…`);
+  app.innerHTML = `<button class="quiet" data-a="leave">Wrong code? Start again</button>`;
+  peer = new Peer();
+  peer.on('open', connect);
+  peer.on('disconnected', () => { if (!peer.destroyed) peer.reconnect(); });
+  peer.on('error', e => {
+    say(e.type === 'peer-unavailable' ? `Can't find game ${code}. Check the code with the host. Trying again…` : 'Connection trouble. Trying again…');
+    later();
+  });
+}
+function connect() {
+  if (conn && conn.open) return;
+  if (!peer.open) { if (peer.disconnected && !peer.destroyed) peer.reconnect(); return; } // 'open' calls connect again
+  const c = conn = peer.connect(PREFIX + code, { reliable: true });
+  c.on('open', () => { say(''); c.send(JSON.stringify({ name: me, action: 'join', value: logo })); });
+  c.on('data', text => show(JSON.parse(text)));
+  c.on('close', () => { if (c === conn) { say('Lost the host. Reconnecting…'); later(); } });
+}
+function later() { clearTimeout(retry); retry = setTimeout(connect, 3000); }
+
+function send(action, value) {
+  if (role === 'host') { act(g, me, action, value); sync(); }
+  else if (conn && conn.open) conn.send(JSON.stringify({ name: me, action, value }));
+  else say('Not connected. Reconnecting…');
+}
+
+// ---- the page ----
+function show(v) {
+  const json = JSON.stringify(v);
+  if (json === lastJson) return;
+  lastJson = json;
+  // Other people answering redraws the page; keep what this person is halfway through typing.
+  const old = app.querySelector('input'), typed = old ? old.value : '', had = old && document.activeElement === old;
+  app.innerHTML = page(v);
+  const box = app.querySelector('input');
+  if (box && old) { box.value = typed; if (had) box.focus(); }
+}
+
+app.addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]');
+  if (!b) return;
+  if (b.dataset.a === 'leave') location.href = location.pathname;
+  else if (b.dataset.a === 'share') navigator.share({ title: 'Christmas game', url: location.href }).catch(() => {});
+  else send(b.dataset.a, b.dataset.v);
+});
+app.addEventListener('submit', e => {
+  e.preventDefault();
+  say('');
+  if (e.target.dataset.a === 'start') return start(e.target, e.submitter && e.submitter.value === 'host');
+  const box = e.target.querySelector('input'), text = box.value.trim();
+  if (!text) return;
+  box.value = '';
+  send(e.target.dataset.a, text);
+});
+
+function page(v) {
+  if (!v.joined) return '<p>Joining…</p>';
+  const isHost = v.me === v.host;
+  const who = p => `${esc(v.logos[p] || '🙂')} ${esc(p)}`;
+  const list = names => names.map(who).join(', ');
+  const next = (label, val = '') => isHost ? `<button class="host" data-a="next" data-v="${val}">${label}</button>` : '';
+  const skip = isHost ? `<button class="quiet" data-a="skip">Skip this one</button>` : '';
+  const form = () => v.myAnswer
+    ? `<p>You said: <b>${esc(v.myAnswer)}</b></p>`
+    : `<form data-a="answer"><label>Your answer<input type="text" maxlength="80" autocomplete="off"></label><button>Send</button></form>`;
+  const waiting = () => {
+    const w = v.players.filter(p => !v.answered.includes(p));
+    return `<p class="small">${w.length ? 'Waiting for: ' + list(w) : 'Everyone has answered.'}</p>`;
+  };
+  const pick = (name, label) => `<button class="pick${v.myVote === name ? ' on' : ''}" data-a="vote" data-v="${esc(name)}">${label}</button>`;
+  const board = () => `<div class="card"><ul>${[...v.players].sort((a, b) => v.scores[b] - v.scores[a])
+    .map(p => `<li><span>${who(p)}</span><b>${v.scores[p]}${v.last[p] ? ` <span class="plus">+${v.last[p]}</span>` : ''}</b></li>`).join('')}</ul></div>`;
+  const right = culprit => {
+    const names = Object.keys(v.votes).filter(n => v.votes[n] === culprit);
+    return `<p>${names.length ? 'Guessed right: ' + list(names) : 'Nobody guessed right!'}</p>`;
+  };
+
+  switch (v.phase) {
+    case 'lobby': return `<h1>🎄 Christmas game</h1>
+      <div class="card"><p class="small">Game code</p><p class="code">${esc(v.code)}</p>
+        <p class="small">Or send everyone this link:</p><p class="link">${esc(location.href)}</p>
+        ${navigator.share ? '<button data-a="share">Share the link</button>' : ''}</div>
+      <div class="card"><b>In so far (${v.players.length})</b><ul>${v.players.map(p => `<li><span>${who(p)}</span>${p === v.host ? '<span class="small">host</span>' : ''}</li>`).join('')}</ul></div>
+      ${isHost ? (v.players.length >= 3 ? next('Everyone is in – start') : '<p>You are the host. It needs 3 or more to start. Keep this phone awake.</p>')
+               : `<p>Waiting for ${who(v.host)} to start.</p>`}`;
+
+    case 'scores': return `<h1>Scores</h1>${board()}
+      ${isHost ? '<p>What next?</p>' : `<p>Waiting for ${who(v.host)} to pick the next one.</p>`}
+      ${next('Who said what?', 1)}${next('Odd one out', 2)}${next('Pub quiz question', 3)}${next('Finish the game', 'end')}`;
+
+    case 'r1_answer': return `<h1>Who said what?</h1>
+      <div class="card big">${esc(v.prompt)}</div>
+      ${form()}${waiting()}${next('Show the answers')}${skip}`;
+
+    case 'r1_guess': return `<h1>Who said this? <span class="small">${v.card.n} of ${v.card.of}</span></h1>
+      <p class="small">${esc(v.prompt)}</p>
+      <div class="card big">“${esc(v.card.text)}”</div>
+      ${v.card.mine ? '<p>This one is yours. Keep a straight face.</p>'
+                    : v.players.filter(p => p !== v.me).map(p => pick(p, who(p))).join('')}
+      <p class="small">${v.voted} guessed so far.</p>${next('Reveal who said it')}`;
+
+    case 'r1_reveal': return `<h1>It was ${who(v.card.author)}!</h1>
+      <div class="card big">“${esc(v.card.text)}”</div>
+      ${right(v.card.author)}${board()}${next(v.card.n < v.card.of ? 'Next answer' : 'Scores')}`;
+
+    case 'r2_answer': return `<h1>Odd one out</h1>
+      <div class="card big">${esc(v.prompt)}</div>
+      <p>One of you has a slightly different question. Nobody knows who, not even them.</p>
+      ${form()}${waiting()}${next('Show the answers')}${skip}`;
+
+    case 'r2_vote': return `<h1>Who had a different question?</h1>
+      <div class="card"><p class="small">The real question</p><p class="big">${esc(v.prompt)}</p></div>
+      ${v.answers.map(a => {
+        const label = `<b>${who(a.name)}:</b> ${esc(a.text)}`;
+        return a.name === v.me ? `<div class="card">${label}</div>` : pick(a.name, label);
+      }).join('')}
+      <p class="small">${v.voted} guessed so far.</p>${next('Reveal the odd one out')}`;
+
+    case 'r2_reveal': return `<h1>It was ${who(v.odd)}!</h1>
+      <div class="card"><p class="small">Their question</p><p class="big">${esc(v.oddPrompt)}</p>
+        <p class="small">Everyone else had</p><p>${esc(v.prompt)}</p></div>
+      ${right(v.odd)}${board()}${next('Scores')}`;
+
+    case 'r3_answer': return `<h1>Pub quiz</h1>
+      <div class="card big">${esc(v.prompt)}</div>
+      ${form()}${waiting()}${next('Show the answer')}${skip}`;
+
+    case 'r3_mark': return `<h1>Pub quiz</h1>
+      <div class="card"><p class="small">${esc(v.prompt)}</p><p class="big">${esc(v.answer)}</p></div>
+      ${isHost ? '<p>Tap an answer to change its mark.</p>' : `<p>${who(v.host)} is marking.</p>`}
+      ${v.answers.map(a => {
+        const label = `${a.ok ? '✅' : '❌'} <b>${who(a.name)}:</b> ${esc(a.text)}`;
+        return isHost ? `<button class="pick${a.ok ? ' on' : ''}" data-a="mark" data-v="${esc(a.name)}">${label}</button>` : `<div class="card">${label}</div>`;
+      }).join('')}
+      ${next('Done – scores')}`;
+
+    case 'end': {
+      const top = Math.max(...v.players.map(p => v.scores[p]));
+      const winners = v.players.filter(p => v.scores[p] === top);
+      return `<h1>🏆 ${list(winners)} ${winners.length > 1 ? 'win' : 'wins'}!</h1>${board()}${next('Play again')}`;
+    }
+  }
+  return '';
+}
+</script>
+</body>
+</html>
